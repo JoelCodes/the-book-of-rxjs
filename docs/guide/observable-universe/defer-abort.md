@@ -23,9 +23,41 @@ setTimeout(() => {
 
 </RunRx>
 
-There's more to the API, like how you can create an `AbortSignal` with a timeout or combine a few together, but that's neither here nor there.  Since this is native to JavaScript, there are a lot of different APIs, including other 3rd party APIs, that use this for their cancellation logic.  So what I want is to be able to coerce these APIs into Observables, but that means I'll have to create and control an `AbortSignal`.
+There's more to the API, like how you can create an `AbortSignal` with a timeout or combine a few together, but that's neither here nor there.  Since this is native to JavaScript, there are a lot of different APIs, including other 3rd party APIs, that use this for their cancellation logic.  Here's a made-up example we'll be using that emits a number every second, counting up from 1.
 
-What I want is to create a version of `defer` whose factory accepts an `AbortSignal` as a parameter and returns an `ObservableInput` like we discussed.
+<RunRx>
+
+```ts
+// Our gnarly, Rx-unfriendly, 3rd-party library code
+async function *countUp(signal:AbortSignal):AsyncIterable<number>{
+  let n = 0;
+  while(!signal.aborted){
+    yield ++n;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  log('countUp completed!');
+}
+
+// Let's see it in action!
+(async () => {
+  // AbortSignal lets you create a signal on a timeout instead of using an AbortController.
+  const abortIn3500Ms = AbortSignal.timeout(3500);
+  abortIn3500Ms.addEventListener('abort', () => log('Abort Signal Fired'));
+  
+  
+  for await (const num of countUp(abortIn3500Ms)){
+    log(num);
+  }
+})();
+```
+
+</RunRx>
+
+What I want is to be able to coerce these APIs into Observables, but that means I'll have to create and control an `AbortSignal` that fires when the Subscription ends.
+
+## Let's get cracking!
+
+What I want is to create a version of `defer` whose factory accepts an `AbortSignal` as a parameter and returns an `ObservableInput` like we discussed.  I'll start by writing my function signature.
 
 ```ts
 function deferAbort<T>(factory: (signal:AbortSignal) => ObservableInput<T>):Observable<T> {
@@ -33,7 +65,7 @@ function deferAbort<T>(factory: (signal:AbortSignal) => ObservableInput<T>):Obse
 }
 ```
 
-Let's start by returning an Observable created with the Observable constructor.
+We're going to use the setup and teardown of the Observable constructor, so let's fill that in.
 
 ```ts
 function deferAbort<T>(factory: (signal:AbortSignal) => ObservableInput<T>) {
@@ -171,24 +203,29 @@ function deferAbort<T>(factory: (signal:AbortSignal) => ObservableInput<T>) {
 }
 ```
 
-I'm going to make up an example API.  Let's create a `countUp` function that takes an `AbortSignal`.
+All that's left now is to see if it works!  Let's apply our `countUp` function into it, creating an Observable.  What we expect to see if it works is rolling through some numbers, then when we unsubscribe, we should eventually see the message that `'countUp completed'`.
+ 
+<RunRxFiles height="12rem">
 
 ```ts
-async function *countUp(signal: AbortSignal): AsyncGenerator<number> {
+// @file count-up.ts
+// Our gnarly, Rx-unfriendly, 3rd-party library code
+export async function *countUp(signal:AbortSignal):AsyncIterable<number>{
   let n = 0;
   while(!signal.aborted){
-    await new Promise(r => setTimeout(r, 1000));
     yield ++n;
+    await new Promise(r => setTimeout(r, 1000));
   }
+  log('countUp completed!');
 }
 ```
 
-Pretty dang gnarly.  But with `deferAbort` it just becomes another `Observable<number>`, and can plug in with the rest of our code.
-
-<RunRx height="12rem">
-
 ```ts
-function deferAbort<T>(factory: (signal:AbortSignal) => ObservableInput<T>):Observable<T> {
+// @file defer-abort.ts
+import { Observable, from } from 'rxjs';
+import type { ObservableInput } from 'rxjs';
+
+export function deferAbort<T>(factory: (signal:AbortSignal) => ObservableInput<T>):Observable<T> {
   return new Observable<T>((subscriber) => {
     /* Setup */
     const abortController = new AbortController();
@@ -199,26 +236,23 @@ function deferAbort<T>(factory: (signal:AbortSignal) => ObservableInput<T>):Obse
     return subscription;
   });
 }
+```
 
-// Our gnarly, Rx-unfriendly 3rd party API
-async function *countUp(signal: AbortSignal): AsyncGenerator<number> {
-  let n = 0;
-  while(!signal.aborted){
-    await new Promise(r => setTimeout(r, 1000));
-    yield ++n;
-  }
-}
+```ts
+// @file main.ts
+import { countUp } from './count-up';
+import { deferAbort } from './defer-abort';
 
 // Now ready to fit into our Rx flow!
 const countUp$ = deferAbort(countUp);
 
 const sub = subscribe(countUp$);
 
-setTimeout(() => { 
-  sub.unsubscribe(); 
+setTimeout(() => {
+  sub.unsubscribe();
   log('Unsubscribing');
 }, 3500);
 ```
 
-</RunRx>
+</RunRxFiles>
 
