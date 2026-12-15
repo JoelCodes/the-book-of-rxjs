@@ -46,7 +46,7 @@ plusBtn.addEventListener('click', () => {
 
 </RunRxDom>
 
-Okay, not necessarily bad, but we are using the `textContent` to hold the value.  How would we Rx-ify this?
+Okay, not necessarily bad, but we are using the `textContent` to hold the value, and we're using `parseInt` to turn it back into a number.  How would we Rx-ify this?
 
 > Throughout this and all the other examples, I'm going to end variable and parameter names of Observables with the `$` sign for clarity's sake.  Observables of Observables will have a double dollar, like `stream$$`.
 
