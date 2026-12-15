@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, shallowRef } from 'vue'
 import * as rx from 'rxjs'
-import { EditorState, StateField, type Range } from '@codemirror/state'
+import { EditorState, StateField, Compartment, type Range } from '@codemirror/state'
 import { EditorView, keymap, Decoration, type DecorationSet } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
 import { transform } from 'sucrase'
 import { indentWithTab } from '@codemirror/commands'
 import { javascript } from '@codemirror/lang-javascript'
-import { oneDark } from '@codemirror/theme-one-dark'
+import { themeExt, watchTheme } from './editorTheme'
 
 const props = defineProps<{ code?: string; height?: string }>()
 
@@ -23,6 +23,8 @@ const view = shallowRef<EditorView | null>(null)
 
 let subs: rx.Subscription[] = []
 let start = 0
+const themeComp = new Compartment()
+let disposeTheme = () => {}
 
 // Split source on // @editable / // @end markers. Returns the cleaned doc (markers
 // removed) and the char ranges that stay editable — or null when there are no
@@ -64,7 +66,7 @@ function buildState(doc: string, ranges: EditRange[] | null) {
     basicSetup,
     javascript({ typescript: true }),
     keymap.of([indentWithTab]),
-    oneDark,
+    themeComp.of(themeExt()),
     EditorView.theme({
       '&': { fontSize: '13px', borderRadius: '0' },
       '.cm-content': { fontFamily: 'var(--vp-font-family-mono)' },
@@ -172,9 +174,10 @@ onMounted(() => {
   raw = raw.replace(/^\n/, '').replace(/\n$/, '')
   const { doc, ranges } = parse(raw)
   view.value = new EditorView({ state: buildState(doc, ranges), parent: editorEl.value! })
+  disposeTheme = watchTheme(themeComp, () => (view.value ? [view.value] : []))
 })
 
-onUnmounted(() => { teardown(); view.value?.destroy() })
+onUnmounted(() => { disposeTheme(); teardown(); view.value?.destroy() })
 </script>
 
 <template>

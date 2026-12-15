@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import * as rx from 'rxjs'
-import { EditorState } from '@codemirror/state'
+import { EditorState, Compartment } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { basicSetup } from 'codemirror'
 import { indentWithTab } from '@codemirror/commands'
 import { javascript } from '@codemirror/lang-javascript'
-import { oneDark } from '@codemirror/theme-one-dark'
 import { transform } from 'sucrase'
+import { themeExt, watchTheme } from './editorTheme'
 
 const props = defineProps<{ height?: string }>()
 
@@ -21,6 +21,8 @@ const running = ref(false)
 const slotEl = ref<HTMLElement | null>(null)
 const hosts: (HTMLElement | null)[] = []
 const views: EditorView[] = []
+const themeComp = new Compartment()
+let disposeTheme = () => {}
 
 let subs: rx.Subscription[] = []
 let start = 0
@@ -49,7 +51,7 @@ function buildView(host: HTMLElement, doc: string) {
         basicSetup,
         javascript({ typescript: true }),
         keymap.of([indentWithTab]),
-        oneDark,
+        themeComp.of(themeExt()),
         EditorView.theme({
           '&': { fontSize: '13px' },
           '.cm-content': { fontFamily: 'var(--vp-font-family-mono)' },
@@ -145,9 +147,10 @@ onMounted(async () => {
   files.value.forEach((f, i) => {
     if (hosts[i]) views[i] = buildView(hosts[i]!, f.code)
   })
+  disposeTheme = watchTheme(themeComp, () => views)
 })
 
-onUnmounted(() => { teardown(); views.forEach(v => v?.destroy()) })
+onUnmounted(() => { disposeTheme(); teardown(); views.forEach(v => v?.destroy()) })
 </script>
 
 <template>

@@ -4,6 +4,10 @@
 This page is a stub. Related archived draft: [How To Make An Observable](/archived/guide/how-to-make-an-observable).
 :::
 
+One of the great promises of Rx is that it can take a weird diversity of data, event sources, and processes, and fit them altogether like a fine watch.  But in order to do that, we have to make Observables out of them.
+
+So, in this page, we're going to visit the 
+
 Turning values you already have into Observables:
 
 - **`of`** — emit a fixed list of arguments, then complete.

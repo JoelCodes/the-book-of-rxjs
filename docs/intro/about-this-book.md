@@ -9,8 +9,7 @@ In time, this book will have explanations, diagrams, code examples, exercises, v
 I'm so glad you asked!
 
 * For starters, if you find any mistakes or want more explanation, please log an issue.
-* If you have a really good tool for graphically representing RxJS streams, embedding helpful content, running quizzes, or the like, I'm more than open to a fork and a pull request!
-* I'm also open to other contributors writing content, so feel free to fork and PR!  If I accept your work, I'll make sure you're credited for it.
+* I'm also open to other contributors writing content, including standalone articles or projects, so feel free to fork and PR!  If I accept your work, I'll make sure you're credited for it.
 * If you like this, share, star, and fork!
 
 And finally, if you want to say thank you and support the ongoing elaboration of this work, you can always [buy me a coffee](https://ko-fi.com/yesthatjoelshinness) or support this project through Github Sponsors.
