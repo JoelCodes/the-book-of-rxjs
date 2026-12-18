@@ -109,6 +109,13 @@ function run() {
     return
   }
 
+  // RxJS exported as ambient names in every module (like RunRx), so examples can
+  // use `Observable`, `of`, etc. without importing. This also shadows any stray
+  // global of the same name (e.g. window.Observable), whose subscribe() returns
+  // undefined and would silently break `const sub = subscribe(...)`.
+  const names = Object.keys(rx)
+  const rxValues = names.map(n => (rx as any)[n])
+
   // Tiny CommonJS resolver: 'rxjs' -> the library, relative specifiers -> sibling files.
   const cache: Record<string, any> = {}
   const req = (spec: string): any => {
@@ -119,8 +126,8 @@ function run() {
     const module = { exports: {} as any }
     cache[k] = module.exports
     // eslint-disable-next-line no-new-func
-    const fn = new Function('require', 'exports', 'module', 'subscribe', 'log', sources[k])
-    fn(req, module.exports, module, subscribe, log)
+    const fn = new Function('require', 'exports', 'module', 'subscribe', 'log', ...names, sources[k])
+    fn(req, module.exports, module, subscribe, log, ...rxValues)
     cache[k] = module.exports
     return module.exports
   }
